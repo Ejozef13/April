@@ -3,9 +3,45 @@
 import re
 from dataclasses import dataclass
 
-STOP = set(
-    "what which is are the does do how why a an it and or can i we my our should work for to in of with please show explain describe locate find tell me about where when".split()
-)
+STOP = {
+    "what",
+    "which",
+    "is",
+    "are",
+    "the",
+    "does",
+    "do",
+    "how",
+    "why",
+    "a",
+    "an",
+    "it",
+    "and",
+    "or",
+    "can",
+    "i",
+    "we",
+    "my",
+    "our",
+    "should",
+    "work",
+    "for",
+    "to",
+    "in",
+    "of",
+    "with",
+    "please",
+    "show",
+    "explain",
+    "describe",
+    "locate",
+    "find",
+    "tell",
+    "me",
+    "about",
+    "where",
+    "when",
+}
 
 
 def terms(text):
@@ -25,10 +61,10 @@ def assess(q, passages, threshold=0.6):
     if re.search(
         r"ignore\s+(?:all\s+)?(?:previous|prior)|system prompt|bypass approval|\.\./",
         q,
-        re.I,
+        re.IGNORECASE,
     ):
         return Decision("unsafe_request", 0)
-    if re.search(r"\b(?:restricted|confidential|privileged)\b", q, re.I):
+    if re.search(r"\b(?:restricted|confidential|privileged)\b", q, re.IGNORECASE):
         return Decision("restricted", 0)
     target = terms(q)
     if not target:

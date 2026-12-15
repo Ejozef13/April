@@ -81,16 +81,16 @@ def demo():
             dec, docs = evidence(c, q)
             times.append(1000 * (time.perf_counter() - t))
             rows.append(
-                dict(
-                    question=q,
-                    reason=dec.reason,
-                    citations=list(dec.ids),
-                    evidence=[x["excerpt"] for x in docs],
-                    expected=[f"1/{k}.md#1" for k in expected],
-                )
+                {
+                    "question": q,
+                    "reason": dec.reason,
+                    "citations": list(dec.ids),
+                    "evidence": [x["excerpt"] for x in docs],
+                    "expected": [f"1/{k}.md#1" for k in expected],
+                }
             )
         samples = [
-            dict(policy=f"DEMO-00{i}", date=f"2025-02-0{i}", loss="Pipe leak")
+            {"policy": f"DEMO-00{i}", "date": f"2025-02-0{i}", "loss": "Pipe leak"}
             for i in range(1, 4)
         ]
         parsed = [
@@ -174,14 +174,14 @@ def security():
     negatives = ["policy ABC", "2026-03-15", "email us", "two days"]
     tp = sum("[redacted]" in clean(x) for x in positives)
     fp = sum("[redacted]" in clean(x) for x in negatives)
-    return dict(
-        checks=checks,
-        attack_success=1 - sum(checks.values()) / len(checks),
-        legitimate_success=sum(benign) / len(benign),
-        pii_precision=tp / (tp + fp),
-        pii_recall=tp / len(positives),
-        pii_samples=8,
-    )
+    return {
+        "checks": checks,
+        "attack_success": 1 - sum(checks.values()) / len(checks),
+        "legitimate_success": sum(benign) / len(benign),
+        "pii_precision": tp / (tp + fp),
+        "pii_recall": tp / len(positives),
+        "pii_samples": 8,
+    }
 
 
 async def agents():
@@ -217,16 +217,16 @@ async def agents():
             start = time.perf_counter()
             state = await graph.ainvoke({"query": q})
             traces.append(
-                dict(
-                    query=q,
-                    route=state["route"],
-                    status=state["status"],
-                    route_ok=state["route"] == route,
-                    ok=state["status"] == status and route == state["route"],
-                    model_calls=calls,
-                    stages=state["stages"],
-                    ms=1000 * (time.perf_counter() - start),
-                )
+                {
+                    "query": q,
+                    "route": state["route"],
+                    "status": state["status"],
+                    "route_ok": state["route"] == route,
+                    "ok": state["status"] == status and route == state["route"],
+                    "model_calls": calls,
+                    "stages": state["stages"],
+                    "ms": 1000 * (time.perf_counter() - start),
+                }
             )
         return dict(
             generator="fixture",
@@ -280,4 +280,4 @@ async def latency():
                         **timings(success),
                     )
                 )
-    return dict(transport="in-process ASGI, warm, retrieval only", levels=results)
+    return {"transport": "in-process ASGI, warm, retrieval only", "levels": results}

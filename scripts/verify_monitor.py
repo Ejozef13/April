@@ -45,12 +45,12 @@ def validate():
     assert after - before >= 3
     print(
         json.dumps(
-            dict(
-                dashboard=dashboard["title"],
-                panels=len(dashboard["panels"]),
-                before=before,
-                after=after,
-            )
+            {
+                "dashboard": dashboard["title"],
+                "panels": len(dashboard["panels"]),
+                "before": before,
+                "after": after,
+            }
         )
     )
 

@@ -69,7 +69,7 @@ def render(output):
             [name, *[round(m[k], 4) for k in keys]] for name, m in modes.items()
         ]
         with (dest / "metrics.csv").open("w") as f:
-            csv.writer(f).writerows(rows)
+            csv.writer(f, lineterminator="\n").writerows(rows)
         md = [
             f"# April retrieval · {r['dataset']}",
             f"{r['splits']['test']} held-out queries · {r['index']['chunks']} passages · {run['experiment']['arch']} · warm latency in milliseconds.",

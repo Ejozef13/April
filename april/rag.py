@@ -7,9 +7,10 @@ import re
 import sqlite3
 import threading
 import time
-from opentelemetry import trace
 from dataclasses import dataclass
 from pathlib import Path
+
+from opentelemetry import trace
 
 from . import documents as legacy
 

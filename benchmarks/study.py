@@ -1,13 +1,24 @@
 """Offline retrieval study. Keep candidate ranking and evidence decisions separate."""
 
-import hashlib, json, math, random, resource, statistics, time, tempfile, platform, subprocess, uuid
-from pathlib import Path
+import hashlib
+import json
+import math
+import platform
+import random
+import resource
+import statistics
+import subprocess
+import tempfile
+import time
+import uuid
+from collections import Counter
 from dataclasses import replace
 from importlib.metadata import version
-from collections import Counter
-from april.config import Config
-from april.rag import Search, sync
+from pathlib import Path
+
 from april.evidence import assess
+from april.rag import Search, sync
+
 from .evaluate_retrieval import corpus, score
 
 SQUAD = "95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9"
@@ -69,21 +80,21 @@ def classification(rows, threshold):
         fp += not pos and yes
         fn += pos and not yes
         wrong += yes and not correct
-    return dict(
-        threshold=threshold,
-        tp=tp,
-        fp=fp,
-        tn=tn,
-        fn=fn,
-        precision=ratio(tp, tp + fp),
-        recall=ratio(tp, tp + fn),
-        f1=ratio(2 * tp, 2 * tp + fp + fn),
-        correct_abstention=ratio(tn, tn + fp),
-        false_abstention=ratio(fn, fn + tp),
-        false_acceptance=ratio(fp, fp + tn),
-        coverage=ratio(tp + fp, len(rows)),
-        selective_risk=ratio(wrong, tp + fp),
-    )
+    return {
+        "threshold": threshold,
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
+        "precision": ratio(tp, tp + fp),
+        "recall": ratio(tp, tp + fn),
+        "f1": ratio(2 * tp, 2 * tp + fp + fn),
+        "correct_abstention": ratio(tn, tn + fp),
+        "false_abstention": ratio(fn, fn + tp),
+        "false_acceptance": ratio(fp, fp + tn),
+        "coverage": ratio(tp + fp, len(rows)),
+        "selective_risk": ratio(wrong, tp + fp),
+    }
 
 
 def bootstrap(delta, seed):
@@ -111,21 +122,21 @@ def study(c, dataset="synthetic", neural=False, seed=42):
         counts = sync(c)
         elapsed = time.perf_counter() - start
         split = Counter(x["split"] for x in cases)
-        results = dict(
-            dataset=dataset,
-            splits=dict(split),
-            duplicates=len(cases) - len({x["q"].lower() for x in cases}),
-            judgments=sum(len(x["gold"]) for x in cases),
-            checksum=hashlib.sha256(
+        results = {
+            "dataset": dataset,
+            "splits": dict(split),
+            "duplicates": len(cases) - len({x["q"].lower() for x in cases}),
+            "judgments": sum(len(x["gold"]) for x in cases),
+            "checksum": hashlib.sha256(
                 json.dumps(cases, sort_keys=True).encode()
             ).hexdigest(),
-            index=counts,
-            index_seconds=elapsed,
-            chunks_per_s=counts["chunks"] / elapsed,
-            sqlite_bytes=(base / "index.rag").stat().st_size,
-            corpus_bytes=sum(x.stat().st_size for x in docs.iterdir()),
-            modes={},
-        )
+            "index": counts,
+            "index_seconds": elapsed,
+            "chunks_per_s": counts["chunks"] / elapsed,
+            "sqlite_bytes": (base / "index.rag").stat().st_size,
+            "corpus_bytes": sum(x.stat().st_size for x in docs.iterdir()),
+            "modes": {},
+        }
         modes = [
             ("fts", "fts", "lsa"),
             ("bm25", "bm25", "lsa"),
@@ -223,14 +234,16 @@ def record(output, name, data, c, seed):
     root = Path(output)
     root.mkdir(parents=True, exist_ok=True)
     key = uuid.uuid4().hex[:12]
-    git = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
-    metadata = dict(
-        id=key,
-        commit=git.stdout.strip() or None,
-        seed=seed,
-        arch=platform.machine(),
-        python=platform.python_version(),
-        dependencies={
+    git = subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False
+    )
+    metadata = {
+        "id": key,
+        "commit": git.stdout.strip() or None,
+        "seed": seed,
+        "arch": platform.machine(),
+        "python": platform.python_version(),
+        "dependencies": {
             k: version(k)
             for k in [
                 "numpy",
@@ -241,16 +254,16 @@ def record(output, name, data, c, seed):
                 "langgraph",
             ]
         },
-        settings={
+        "settings": {
             k: getattr(c, k)
             for k in vars(c)
             if k.startswith("rag_")
             and k not in {"rag_denied", "rag_encoder", "rag_reranker"}
         },
-        encoder=Path(c.rag_encoder).name,
-        reranker=Path(c.rag_reranker).name,
-        llm=Path(c.model).name,
-    )
+        "encoder": Path(c.rag_encoder).name,
+        "reranker": Path(c.rag_reranker).name,
+        "llm": Path(c.model).name,
+    }
     path = root / f"{name}-{key}.json"
     with path.open("x") as f:
         json.dump({"experiment": metadata, "result": data}, f, indent=2)

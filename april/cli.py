@@ -19,6 +19,7 @@ from rich.console import Console
 from rich.table import Table
 
 from .config import load_config
+from .errors import BackendError
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -74,26 +75,26 @@ def options(
         "model",
     }:
         raise typer.BadParameter("Unknown experiment setting")
-    for k, v in dict(
-        rag_mode=backend,
-        model=model,
-        rag_encoder=encoder,
-        rag_device=device,
-        rag_top_k=top_k,
-        rag_threshold=threshold,
-    ).items():
+    for k, v in {
+        "rag_mode": backend,
+        "model": model,
+        "rag_encoder": encoder,
+        "rag_device": device,
+        "rag_top_k": top_k,
+        "rag_threshold": threshold,
+    }.items():
         if v is not None:
             settings[k] = v
-    ctx.obj = dict(
-        config=replace(load_config(), **settings),
-        console=Console(no_color=no_color or plain, highlight=False),
-        json=as_json,
-        plain=plain,
-        verbose=verbose,
-        non_interactive=non_interactive,
-        output=output,
-        seed=seed,
-    )
+    ctx.obj = {
+        "config": replace(load_config(), **settings),
+        "console": Console(no_color=no_color or plain, highlight=False),
+        "json": as_json,
+        "plain": plain,
+        "verbose": verbose,
+        "non_interactive": non_interactive,
+        "output": output,
+        "seed": seed,
+    }
 
 
 def display(ctx, data):
@@ -142,14 +143,14 @@ def tags(c):
 def hardware():
     import torch
 
-    return dict(
-        cpu=platform.machine(),
-        logical_cpus=os.cpu_count(),
-        torch=torch.__version__,
-        hip=torch.version.hip,
-        rocm_available=bool(torch.version.hip and torch.cuda.is_available()),
-        gpu=torch.cuda.get_device_name() if torch.cuda.is_available() else None,
-    )
+    return {
+        "cpu": platform.machine(),
+        "logical_cpus": os.cpu_count(),
+        "torch": torch.__version__,
+        "hip": torch.version.hip,
+        "rocm_available": bool(torch.version.hip and torch.cuda.is_available()),
+        "gpu": torch.cuda.get_device_name() if torch.cuda.is_available() else None,
+    }
 
 
 def status(c):
@@ -157,13 +158,13 @@ def status(c):
 
     s = Search(c)
     try:
-        return dict(
-            passages=len(s.rows),
-            documents=s.db.execute(
+        return {
+            "passages": len(s.rows),
+            "documents": s.db.execute(
                 "select count(distinct doc) from passages"
             ).fetchone()[0],
-            mode=c.rag_mode,
-        )
+            "mode": c.rag_mode,
+        }
     finally:
         s.close()
 
@@ -201,6 +202,7 @@ def doctor(ctx: typer.Context):
             capture_output=True,
             text=True,
             timeout=8,
+            check=False,
         )
         info["monitoring"] = (
             [
@@ -224,7 +226,7 @@ def doctor(ctx: typer.Context):
         )
     try:
         info["index"] = status(c)
-    except Exception:
+    except (ValueError, OSError, sqlite3.Error, BackendError):
         info["index"] = "unavailable or stale"
     display(ctx, info)
 
@@ -232,7 +234,9 @@ def doctor(ctx: typer.Context):
 @models.command("list")
 def list_models(ctx: typer.Context):
     c = local(ctx)
-    display(ctx, dict(ollama=tags(c), encoder=c.rag_encoder, reranker=c.rag_reranker))
+    display(
+        ctx, {"ollama": tags(c), "encoder": c.rag_encoder, "reranker": c.rag_reranker}
+    )
 
 
 @tools.command("list")
@@ -376,7 +380,7 @@ def save(ctx, name, data):
     from benchmarks.study import record
 
     path = record(ctx.obj["output"], name, data, local(ctx), ctx.obj["seed"])
-    display(ctx, dict(report=path, result=data))
+    display(ctx, {"report": path, "result": data})
 
 
 @benchmark.command()
