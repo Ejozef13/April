@@ -47,8 +47,8 @@ def samples(root):
         yield path, len(signal) / 16000, ref
 
 
-async def run(root):
-    c = load_config()
+async def run(root, config=None):
+    c = config or load_config()
     if c.whisper_cli == "whisper-cli":
         c = replace(c, whisper_cli=".tools/whisper.cpp/build/bin/whisper-cli")
     if c.piper_cli == "piper":
@@ -82,10 +82,18 @@ async def run(root):
         start = time.perf_counter()
         text = await backend.transcribe(path)
         stt = time.perf_counter() - start
-        reply = await backend.respond(text)
+        if c.rag_mode == "legacy":
+            reply = await backend.respond(text)
+        else:
+            from april.agent import workflow
+
+            result = await workflow(c).ainvoke({"query": text})
+            reply = result["result"].answer
         tick = time.perf_counter()
         await backend.synthesize(reply, root / "answer.wav")
         end = time.perf_counter()
+        with wave.open(str(root / "answer.wav")) as audio:
+            generated = audio.getnframes() / audio.getframerate()
         print(
             json.dumps(
                 {
@@ -96,6 +104,8 @@ async def run(root):
                     "stt": stt,
                     "rtf": stt / seconds,
                     "tts": end - tick,
+                    "tts_rtf": (end - tick) / generated,
+                    "generated_s": generated,
                     "total": end - start,
                 }
             )

@@ -1,0 +1,4 @@
+rag_encoder = "lsa"
+rag_mode = "hybrid"
+rag_threshold = 0.6
+rag_top_k = 3

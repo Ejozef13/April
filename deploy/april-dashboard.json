@@ -67,6 +67,117 @@
           "unit": "percentunit"
         }
       }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Request rate",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "h": 8,
+        "w": 24
+      },
+      "targets": [
+        {
+          "expr": "sum by(route)(rate(april_requests_total[1m]))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Reported tokens",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "h": 8,
+        "w": 24
+      },
+      "targets": [
+        {
+          "expr": "rate(april_tokens_total[1m])",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Abstentions",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "h": 8,
+        "w": 24
+      },
+      "targets": [
+        {
+          "expr": "rate(april_abstentions_total[1m])",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Clock and answer completions",
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "h": 8,
+        "w": 24
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(april_events_total{status=~\"clock|answered\"}[1m]))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Rejected requests",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "h": 8,
+        "w": 24
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(april_events_total{status=~\"limited|forbidden\"}[1m]))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        }
+      }
     }
-  ]
+  ],
+  "uid": "april-local"
 }
