@@ -31,6 +31,13 @@ class Config:
     timezone: str = "America/New_York"
     document_roots: tuple[str, ...] = ()
     documents_index_path: str = 'artifacts/documents.sqlite3'
+    rag_threshold: float = 0.6
+    rag_device: str = "cpu"
+    rag_batch: int = 16
+    rag_candidates: int = 30
+    rag_rrf: int = 60
+    rag_top_k: int = 3
+    rag_dimension: int = 0
     rag_mode: str = "legacy"
     rag_denied: tuple[str, ...] = ()
     rag_size: int = 1200
@@ -135,6 +142,8 @@ class Config:
             raise ValueError("Display dimensions must be within 240–1920 by 240–1080")
         from zoneinfo import ZoneInfo
         ZoneInfo(self.timezone)
+        if not (0 < self.rag_threshold <= 1 and 1 <= self.rag_top_k <= 50 and 1 <= self.rag_batch <= 256 and 1 <= self.rag_candidates <= 200 and self.rag_rrf > 0 and self.rag_dimension >= 0 and self.rag_device in {"cpu","rocm"}):
+            raise ValueError("Invalid RAG configuration")
         if self.rag_mode == "legacy" and self.rag_denied:
             raise ValueError("Choose a RAG backend before configuring denied documents")
         if self.rag_mode not in ("legacy", "fts", "bm25", "dense", "hybrid", "rerank"):

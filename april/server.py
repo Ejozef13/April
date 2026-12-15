@@ -59,7 +59,13 @@ def create_app(config=None, backends=None):
     async def local_only(request, call_next):
         if request.url.hostname not in {"localhost", "127.0.0.1", "::1"}:
             return JSONResponse({"error": "Use a local address or SSH tunnel"}, status_code=403)
+        import uuid
+        if request.url.path in ("/api/ask","/api/search"):
+            length=request.headers.get("content-length","")
+            if not length.isdecimal() or len(length)>6 or int(length)>8192 or request.headers.get("transfer-encoding"):
+                return JSONResponse({"error":"Bounded JSON body required"},status_code=413)
         response = await call_next(request)
+        response.headers["X-Request-ID"]=uuid.uuid4().hex
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = "default-src 'self'; connect-src 'self'; media-src 'self' blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'"

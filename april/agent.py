@@ -16,7 +16,7 @@ from prometheus_client import CollectorRegistry, Counter, Histogram, generate_la
 from pydantic import BaseModel, ConfigDict, Field
 
 from .errors import BackendError
-from .rag import clean, lookup
+from .rag import clean, evidence
 
 registry = CollectorRegistry()
 duration = Histogram(
@@ -25,6 +25,15 @@ duration = Histogram(
 events = Counter("april_events", "Agent outcome", ["status"], registry=registry)
 meter = metrics.get_meter("april").create_histogram("april.duration", unit="s")
 trace_api = trace.get_tracer("april")
+
+
+usage = Counter(
+    "april_tokens", "Reported prompt and completion tokens", registry=registry
+)
+abstentions = Counter(
+    "april_abstentions", "Document requests without cited answers", registry=registry
+)
+requests = Counter("april_requests", "Local API requests", ["route"], registry=registry)
 
 
 class Question(BaseModel):
@@ -40,6 +49,9 @@ class Answer(BaseModel):
 
 class State(TypedDict, total=False):
     query: str
+    reason: str
+    score: float
+    stages: dict
     route: str
     sources: list
     result: Answer
@@ -86,7 +98,14 @@ def measured(stage):
                 stage, record_exception=False, set_status_on_exception=False
             ):
                 try:
-                    return await fn(state)
+                    result = await fn(state)
+                    return {
+                        **result,
+                        "stages": {
+                            **state.get("stages", {}),
+                            stage: round(1000 * (time.perf_counter() - start), 3),
+                        },
+                    }
                 finally:
                     elapsed = time.perf_counter() - start
                     duration.labels(stage).observe(elapsed)
@@ -107,7 +126,8 @@ def workflow(c, model=generate):
     async def retrieve(s):
         if s["route"] == "clock":
             return {"sources": []}
-        return {"sources": await asyncio.to_thread(lookup, c, s["query"])}
+        decision, rows = await asyncio.to_thread(evidence, c, s["query"])
+        return {"sources": rows, "reason": decision.reason, "score": decision.score}
 
     @measured("generation")
     async def answer(s):
@@ -121,7 +141,11 @@ def workflow(c, model=generate):
         sources = {v["title"]: v["excerpt"] for v in s["sources"]}
         unknown = Answer(answer="Unknown", citations=[])
         if not sources:
-            return {"result": unknown, "status": "empty"}
+            if s.get("reason") == "clarify":
+                unknown = Answer(
+                    answer="Which document or topic do you mean?", citations=[]
+                )
+            return {"result": unknown, "status": s.get("reason", "empty")}
         invalid = total = 0
         for attempt in (1, 2):
             try:
@@ -156,6 +180,9 @@ def workflow(c, model=generate):
     def audit(s):
         status = s["status"]
         events.labels(status).inc()
+        usage.inc(s.get("tokens", 0))
+        if not s["result"].citations and s["route"] == "documents":
+            abstentions.inc()
         logging.getLogger("april.audit").info(
             json.dumps(
                 {"tool": s["route"], "status": status, "attempts": s.get("attempts", 0)}
@@ -175,20 +202,48 @@ def register(app, c):
     recent = deque()
     gate = asyncio.Lock()
 
-    @app.post("/api/ask", response_model=Answer)
-    async def ask(body: Question, request: Request):
+    def admit(request):
+        requests.labels(request.url.path).inc()
         if (
             request.headers.get("origin")
             not in (None, "http://" + request.headers["host"])
             or request.headers.get("x-april-client") != "local"
         ):
+            events.labels("forbidden").inc()
             raise HTTPException(403)
         now = time.monotonic()
         while recent and now - recent[0] > 60:
             recent.popleft()
         if len(recent) >= 20 or gate.locked():
+            events.labels("limited").inc()
             raise HTTPException(429)
         recent.append(now)
+
+    @app.post("/api/search")
+    async def search(body: Question, request: Request):
+        admit(request)
+        async with gate:
+            try:
+                with (
+                    duration.labels("retrieval").time(),
+                    trace_api.start_as_current_span(
+                        "retrieval", record_exception=False
+                    ),
+                ):
+                    decision, rows = await asyncio.wait_for(
+                        asyncio.to_thread(evidence, c, body.query), c.timeout_seconds
+                    )
+                events.labels(decision.reason).inc()
+                if not rows:
+                    abstentions.inc()
+                return {"decision": decision, "sources": rows}
+            except (BackendError, TimeoutError):
+                events.labels("error").inc()
+                raise HTTPException(503, "Local retrieval unavailable") from None
+
+    @app.post("/api/ask", response_model=Answer)
+    async def ask(body: Question, request: Request):
+        admit(request)
         async with gate:
             try:
                 state = await asyncio.wait_for(

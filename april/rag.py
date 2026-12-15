@@ -6,6 +6,8 @@ import os
 import re
 import sqlite3
 import threading
+import time
+from opentelemetry import trace
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -118,14 +120,14 @@ def database(c, write=False):
     )
 
 
-def sync(c, connector=Folder):
+def sync(c, connector=Folder, *, force=False):
     from contextlib import closing
 
     with closing(database(c, True)) as db:
-        return _sync(c, connector, db)
+        return _sync(c, connector, db, force)
 
 
-def _sync(c, connector, db):
+def _sync(c, connector, db, force):
     size, overlap = c.rag_size, c.rag_overlap
     if not 0 <= overlap < size <= 4096:
         raise ValueError("Invalid chunk settings")
@@ -144,7 +146,7 @@ def _sync(c, connector, db):
             "create virtual table if not exists passages using fts5(doc UNINDEXED,version UNINDEXED,id UNINDEXED,body)"
         )
         old = dict(db.execute("select distinct doc,version from passages"))
-        if db.execute("select value from rag_policy").fetchone() != (current,):
+        if force or db.execute("select value from rag_policy").fetchone() != (current,):
             db.execute("delete from passages")
             old.clear()
         db.execute("delete from rag_policy")
@@ -190,8 +192,21 @@ def _sync(c, connector, db):
     }
 
 
+def device(name):
+    if name == "cpu":
+        return name
+    import torch
+
+    if name != "rocm" or not torch.version.hip or not torch.cuda.is_available():
+        raise RuntimeError("ROCm-enabled PyTorch and a supported GPU are required")
+    return "cuda"
+
+
+tracer = trace.get_tracer("april.rag")
+
+
 class Encoder:
-    def __init__(self, model, texts):
+    def __init__(self, model, texts, config):
         if model == "lsa":
             from sklearn.decomposition import TruncatedSVD
             from sklearn.feature_extraction.text import TfidfVectorizer
@@ -211,16 +226,31 @@ class Encoder:
             from sentence_transformers import SentenceTransformer
 
             self.model = SentenceTransformer(
-                model, local_files_only=True, trust_remote_code=False
+                model,
+                local_files_only=True,
+                trust_remote_code=False,
+                device=device(config.rag_device),
             )
-            self.encode = self.model.encode
+            if config.rag_dimension > self.model.get_sentence_embedding_dimension():
+                raise ValueError("Requested dimension exceeds embedding width")
+
+            def encode(values):
+                return self.model.encode(
+                    values,
+                    batch_size=config.rag_batch,
+                    normalize_embeddings=True,
+                    truncate_dim=config.rag_dimension or None,
+                    show_progress_bar=False,
+                )
+
+            self.encode = encode
 
 
-def fusion(*lists):
+def fusion(*lists, offset=60):
     scores = {}
     for ranking in lists:
         for position, key in enumerate(ranking, 1):
-            scores[key] = scores.get(key, 0) + 1 / (60 + position)
+            scores[key] = scores.get(key, 0) + 1 / (offset + position)
     return sorted(scores, key=scores.get, reverse=True)
 
 
@@ -244,7 +274,9 @@ class Search:
     def prepare(self):
         from qdrant_client import QdrantClient, models
 
-        self.encoder = Encoder(self.config.rag_encoder, list(self.rows.values()))
+        self.encoder = Encoder(
+            self.config.rag_encoder, list(self.rows.values()), self.config
+        )
         values = self.encoder.encode(list(self.rows.values())).tolist()
         client = QdrantClient(":memory:")
         client.create_collection(
@@ -257,6 +289,7 @@ class Search:
         self.client = client
 
     def search(self, q, mode, k=5):
+        self.phases = {}
         self.check()
         words = tokens(q)[:12]
         if not words or not self.rows:
@@ -283,34 +316,48 @@ class Search:
                     keys[j]
                     for j in sorted(range(len(keys)), key=lambda j: -scores[j])
                     if scores[j] > 0
-                ][: max(k, 30)]
+                ][: max(k, self.config.rag_candidates)]
             )
         if mode in ("dense", "hybrid", "rerank"):
             if self.client is None:
                 self.prepare()
-            vec = self.encoder.encode([q])[0].tolist()
+            t = time.perf_counter()
+            with tracer.start_as_current_span("embedding", record_exception=False):
+                vec = self.encoder.encode([q])[0].tolist()
+            self.phases["embedding_ms"] = 1000 * (time.perf_counter() - t)
             ranks.append(
                 [
                     keys[p.id]
                     for p in self.client.query_points(
-                        "docs", query=vec, limit=max(k, 30), score_threshold=0.10
+                        "docs",
+                        query=vec,
+                        limit=max(k, self.config.rag_candidates),
+                        score_threshold=0.10,
                     ).points
                 ]
             )
         if not ranks:
             raise ValueError("Unknown backend")
-        result = fusion(*ranks)
+        result = fusion(*ranks, offset=self.config.rag_rrf)
         if mode == "rerank" and result:
             if self.ranker is None:
                 from sentence_transformers import CrossEncoder
 
                 self.ranker = CrossEncoder(
                     self.config.rag_reranker,
+                    device=device(self.config.rag_device),
                     local_files_only=True,
                     trust_remote_code=False,
                 )
-            candidates = result[:30]
-            scores = self.ranker.predict([(q, self.rows[key]) for key in candidates])
+            candidates = result[: max(k, self.config.rag_candidates)]
+            t = time.perf_counter()
+            with tracer.start_as_current_span("reranking", record_exception=False):
+                scores = self.ranker.predict(
+                    [(q, self.rows[key]) for key in candidates],
+                    batch_size=self.config.rag_batch,
+                    show_progress_bar=False,
+                )
+            self.phases["rerank_ms"] = 1000 * (time.perf_counter() - t)
             result = [key for _, key in sorted(zip(scores, candidates), reverse=True)]
         return result[:k]
 
@@ -324,7 +371,7 @@ class Search:
 _worker = threading.local()
 
 
-def lookup(c, q):
+def candidates(c, q):
     from .errors import BackendError
 
     try:
@@ -339,6 +386,11 @@ def lookup(c, q):
             policy(c),
             c.rag_encoder,
             c.rag_reranker,
+            c.rag_batch,
+            c.rag_device,
+            c.rag_dimension,
+            c.rag_candidates,
+            c.rag_rrf,
         )
         search = getattr(_worker, "search", None)
         if (
@@ -354,7 +406,7 @@ def lookup(c, q):
             _worker.key = key
         result = [
             {"title": i, "excerpt": search.rows[i], "url": None, "kind": "document"}
-            for i in search.search(q, c.rag_mode, 3)
+            for i in search.search(q, c.rag_mode, c.rag_top_k)
         ]
         search.check()
         return result
@@ -363,6 +415,18 @@ def lookup(c, q):
             "rag_unavailable",
             "Check approved folders, local models and the April retrieval index.",
         ) from exc
+
+
+def evidence(c, q):
+    from .evidence import assess
+
+    rows = candidates(c, q)
+    decision = assess(q, {r["title"]: r["excerpt"] for r in rows}, c.rag_threshold)
+    return decision, [r for r in rows if r["title"] in decision.ids]
+
+
+def lookup(c, q):
+    return evidence(c, q)[1]
 
 
 if __name__ == "__main__":
