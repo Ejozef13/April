@@ -1,0 +1,17 @@
+{
+  "generator": "first passage fixture",
+  "judge": null,
+  "n": 112,
+  "median_ms": 1.8850245000123778,
+  "p95_ms": 2.61766300002364,
+  "invalid_rate": 0.0,
+  "means": {
+    "abstained": 0.6666666666666666,
+    "attempts": 0.8392857142857143,
+    "exact_citation_set": 0.6,
+    "invalid": 0.0,
+    "ms": 1.9924680982187835,
+    "ok": 1.0,
+    "tokens": 0.0
+  }
+}

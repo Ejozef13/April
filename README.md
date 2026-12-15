@@ -18,6 +18,43 @@ Raspberry Pi companion with authenticated desktop acceleration.
 [Validation](docs/VALIDATION.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Roadmap](docs/ROADMAP.md) · [Personality & memory](docs/MEMORY.md) · [Obsidian & shared agents](docs/OBSIDIAN.md) · [Everyday desktop setup](docs/EVERYDAY_SETUP.md)
 
+## April 2.0 · opt-in knowledge retrieval
+
+Search approved procedures, compare claims and billing guidance, or surface policy references for a human-reviewed business workflow. Private voice, memory, personality and the existing interface remain on the original path by default.
+
+```mermaid
+flowchart LR
+  Files[Approved documents] --> Policy[Filter, redact, chunk]
+  Policy --> Index[SQLite passages]
+  Index --> Sparse[FTS5 or BM25]
+  Index --> Dense[Local embeddings and Qdrant]
+  Sparse --> Fusion[RRF and optional reranking]
+  Dense --> Fusion
+  Fusion --> Voice[WebSocket voice session]
+  Fusion --> Graph[LangGraph REST workflow]
+  Graph --> Ollama[Local Ollama]
+  Ollama --> Check[Citation validation]
+```
+
+On 100 answerable synthetic test queries, Recall@5 was **0.83 for FTS5 and BM25** and **0.87 for dense and hybrid** using CPU LSA. Hybrid retrieved irrelevant passages on every negative query. This is an experimental option. [Results and chart](benchmarks/results.md) · [Evaluation limits](docs/evaluation.md) · [Reproduce](benchmarks/README.md)
+
+### Development and deployment
+
+Use Python 3.12 on Linux. For a fresh CPU development environment with uv installed, run
+
+```bash
+uv venv .venv --python 3.12
+uv pip install -r requirements-rag.txt -r requirements-assistant.lock --torch-backend cpu
+.venv/bin/python -m unittest discover -s tests -v
+APRIL_MODE=simulation .venv/bin/python -m april.server
+```
+
+The supplied cloud environment already has the virtual environment. To run the simulation in a non-root container instead, stop the native server and run `docker compose up --build --wait` on Linux. It uses host networking for loopback and port 8765. Verify `curl -fsS http://127.0.0.1:8765/health`. On the cloud machine with its managed trust store, build using `docker build --secret id=trust,src=/etc/ssl/certs/ca-certificates.crt -t april-april .` then `docker compose up --no-build --wait`. Stop with `docker compose down`. The simulation image excludes personal files and live model weights.
+
+For live use, follow the companion prerequisites below, then [index reviewed documents](docs/rag-pipeline.md). Read the [architecture audit](docs/architecture.md), [agent and MCP guide](docs/agent-workflows.md), [security boundary](docs/security.md), [interview guide](docs/interview-prep.md) and [verified résumé bullets](docs/resume-bullets.md).
+
+![Original April native interface in simulation](docs/evidence/widget-simulation.png)
+
 ## New personal-companion preview
 
 [Full setup and updated goals](docs/ASSISTANT.md) cover managed on/off, an original

@@ -1,0 +1,21 @@
+name: April regression
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-rag.txt -r requirements-assistant.lock --extra-index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu'
+      - run: python -m unittest discover -s tests -v
+      - run: OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -m benchmarks.evaluate_retrieval
+      - run: python -m benchmarks.evaluate_agents
+      - run: docker compose build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regression
+          path: benchmarks/results.*

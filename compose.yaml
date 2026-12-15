@@ -1,0 +1,13 @@
+services:
+  april:
+    build: .
+    network_mode: host
+    environment:
+      APRIL_MODE: simulation
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u,json; assert json.load(u.urlopen('http://127.0.0.1:8765/health'))['mode']=='simulation'"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

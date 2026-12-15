@@ -50,6 +50,9 @@ def create_app(config=None, backends=None):
                 pass
 
     app = FastAPI(lifespan=lifespan)
+    if config.mode == "live" and config.rag_mode != "legacy":
+        from .agent import register
+        register(app, config)
     web = Path(__file__).parent / "web"
 
     @app.middleware("http")

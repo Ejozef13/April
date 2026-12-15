@@ -31,6 +31,12 @@ class Config:
     timezone: str = "America/New_York"
     document_roots: tuple[str, ...] = ()
     documents_index_path: str = 'artifacts/documents.sqlite3'
+    rag_mode: str = "legacy"
+    rag_denied: tuple[str, ...] = ()
+    rag_size: int = 1200
+    rag_overlap: int = 200
+    rag_encoder: str = "sentence-transformers/all-MiniLM-L6-v2"
+    rag_reranker: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     web_provider: str = 'searxng'
     automatic_web_search: bool = True
     searxng_url: str = 'http://127.0.0.1:8888'
@@ -129,6 +135,12 @@ class Config:
             raise ValueError("Display dimensions must be within 240–1920 by 240–1080")
         from zoneinfo import ZoneInfo
         ZoneInfo(self.timezone)
+        if self.rag_mode == "legacy" and self.rag_denied:
+            raise ValueError("Choose a RAG backend before configuring denied documents")
+        if self.rag_mode not in ("legacy", "fts", "bm25", "dense", "hybrid", "rerank"):
+            raise ValueError("Unknown retrieval mode")
+        if not isinstance(self.rag_denied, (list, tuple)) or any(not isinstance(d, str) or not re.fullmatch(r"[1-9][0-9]*/.+", d) for d in self.rag_denied):
+            raise ValueError("Use exact document IDs in rag_denied")
         if not isinstance(self.document_roots, (list, tuple)) or any(not isinstance(root, str) or not root.strip() for root in self.document_roots):
             raise ValueError('document_roots must be a list of explicitly approved folders')
         if self.web_provider != 'searxng':
