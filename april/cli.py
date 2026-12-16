@@ -191,8 +191,19 @@ def doctor(ctx: typer.Context):
     if find_spec("torch"):
         info.update(hardware())
     for label, path in [
-        ("whisper", c.whisper_cli),
-        ("piper_cli", c.piper_cli),
+        (
+            "whisper",
+            ".tools/whisper.cpp/build/bin/whisper-cli"
+            if c.whisper_cli == "whisper-cli"
+            and Path(".tools/whisper.cpp/build/bin/whisper-cli").exists()
+            else c.whisper_cli,
+        ),
+        (
+            "piper_cli",
+            str(Path(sys.executable).with_name("piper"))
+            if c.piper_cli == "piper"
+            else c.piper_cli,
+        ),
         ("docker", "docker"),
     ]:
         info[label] = "available" if shutil.which(path) else "unavailable"
@@ -396,8 +407,17 @@ def retrieval(ctx: typer.Context, dataset: str = "synthetic", neural: bool = Fal
 
 
 @benchmark.command("hardware")
-def bench_hardware(ctx: typer.Context):
-    save(ctx, "hardware", hardware())
+def bench_hardware(
+    ctx: typer.Context, neural: bool = False, compare_devices: bool = False
+):
+    from benchmarks.hardware import compare, measure
+
+    info = hardware()
+    if compare_devices:
+        info.update(compare(local(ctx)))
+    elif neural:
+        info.update(measure(local(ctx)))
+    save(ctx, "hardware", info)
 
 
 @benchmark.command("speech")

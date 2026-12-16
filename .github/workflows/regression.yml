@@ -12,7 +12,7 @@ jobs:
     env:
       OPENBLAS_NUM_THREADS: 1
       OMP_NUM_THREADS: 1
-      SCOPE: april/agent.py april/rag.py april/evidence.py april/cli.py benchmarks/report.py benchmarks/generation.py benchmarks/scenarios.py benchmarks/study.py scripts/fetch_models.py scripts/verify_monitor.py tests/test_april3.py
+      SCOPE: april/agent.py april/rag.py april/evidence.py april/cli.py benchmarks/report.py benchmarks/generation.py benchmarks/scenarios.py benchmarks/study.py scripts/fetch_models.py scripts/verify_monitor.py tests/test_april3.py tests/test_model_interfaces.py benchmarks/hardware.py
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

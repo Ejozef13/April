@@ -185,12 +185,51 @@ def _sync(c, connector, db, force):
         count = db.execute("select count(*) from passages").fetchone()[0]
         if count > legacy.MAX_CHUNKS:
             raise ValueError("Too many passages")
+        refresh_vectors(db, c, force)
     return {
         "changed": changed,
         "deleted": len(old),
         "duplicates": duplicates,
         "chunks": count,
     }
+
+
+def fingerprint(c):
+    # Cache only snapshots with a recorded revision. Never persist a fitted LSA space.
+    if c.rag_encoder == "lsa":
+        return None
+    manifest = Path(c.rag_encoder) / "april_revision.json"
+    if not manifest.is_file():
+        return None
+    return digest(manifest.read_bytes() + str(c.rag_dimension).encode())
+
+
+def refresh_vectors(db, c, force):
+    db.execute(
+        "create table if not exists vectors(id text primary key, hash text, embedding blob)"
+    )
+    key = fingerprint(c) if c.rag_mode in {"dense", "hybrid", "rerank"} else None
+    if force or not key:
+        db.execute("delete from vectors")
+    if not key:
+        return
+    rows = dict(db.execute("select id,body from passages"))
+    old = dict(db.execute("select id,hash from vectors"))
+    hashes = {k: digest((key + v).encode()) for k, v in rows.items()}
+    changed = [k for k, v in hashes.items() if old.get(k) != v]
+    db.executemany(
+        "delete from vectors where id=?", [(k,) for k in old.keys() - rows.keys()]
+    )
+    if changed:
+        encoder = Encoder(c.rag_encoder, [], c)
+        values = encoder.encode([rows[k] for k in changed])
+        db.executemany(
+            "insert or replace into vectors values(?,?,?)",
+            [
+                (k, hashes[k], v.astype("<f4").tobytes())
+                for k, v in zip(changed, values, strict=True)
+            ],
+        )
 
 
 def device(name):
@@ -232,7 +271,7 @@ class Encoder:
                 trust_remote_code=False,
                 device=device(config.rag_device),
             )
-            if config.rag_dimension > self.model.get_sentence_embedding_dimension():
+            if config.rag_dimension > self.model.get_embedding_dimension():
                 raise ValueError("Requested dimension exceeds embedding width")
 
             def encode(values):
@@ -278,7 +317,28 @@ class Search:
         self.encoder = Encoder(
             self.config.rag_encoder, list(self.rows.values()), self.config
         )
-        values = self.encoder.encode(list(self.rows.values())).tolist()
+        import numpy as np
+
+        key = fingerprint(self.config)
+        cached = {}
+        if (
+            key
+            and self.db.execute(
+                "select 1 from sqlite_master where name='vectors'"
+            ).fetchone()
+        ):
+            cached = {
+                i: np.frombuffer(blob, dtype="<f4").tolist()
+                for i, h, blob in self.db.execute(
+                    "select id,hash,embedding from vectors"
+                )
+                if i in self.rows and h == digest((key + self.rows[i]).encode())
+            }
+        values = (
+            [cached[i] for i in self.rows]
+            if cached.keys() == self.rows.keys()
+            else self.encoder.encode(list(self.rows.values())).tolist()
+        )
         client = QdrantClient(":memory:")
         client.create_collection(
             "docs",
@@ -387,6 +447,7 @@ def candidates(c, q):
             policy(c),
             c.rag_encoder,
             c.rag_reranker,
+            fingerprint(c),
             c.rag_batch,
             c.rag_device,
             c.rag_dimension,

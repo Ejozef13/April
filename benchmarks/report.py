@@ -44,6 +44,8 @@ def render(output):
     generated = []
     for file in sorted(Path(output).glob("*.json")):
         run = json.loads(file.read_text())
+        if not isinstance(run, dict):
+            continue
         r = run.get("result", {})
         if "modes" not in r:
             continue

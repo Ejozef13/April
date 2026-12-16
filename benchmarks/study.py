@@ -237,7 +237,13 @@ def record(output, name, data, c, seed):
     git = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False
     )
+    revisions = {}
+    for label, model in [("encoder", c.rag_encoder), ("reranker", c.rag_reranker)]:
+        manifest = Path(model) / "april_revision.json"
+        if manifest.is_file():
+            revisions[label] = json.loads(manifest.read_text()).get("revision")
     metadata = {
+        "model_revisions": revisions,
         "id": key,
         "commit": git.stdout.strip() or None,
         "seed": seed,
