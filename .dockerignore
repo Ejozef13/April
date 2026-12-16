@@ -1,0 +1,5 @@
+**
+!april/
+!april/**
+!requirements.lock
+april/**/__pycache__/

@@ -1,0 +1,25 @@
+claims|FNOL|first notice of loss|report a new accident|Call the intake desk within two days.
+billing|INV42|invoice reconciliation|match a bill with receipts|Compare the purchase order to each line.
+retention|RET7|records retention|how long to keep paperwork|Archive signed forms for seven years.
+backup|BKP2|database backup|protect stored data after an outage|Create a nightly encrypted snapshot.
+restore|REC3|disaster recovery|bring back deleted data|Restore the latest snapshot in isolation.
+identity|PWD9|passphrase rotation|change a login phrase|Use the identity portal after compromise.
+login|MFA8|multifactor authentication|second sign in step|Enroll a hardware key.
+travel|EXP5|travel expenses|repayment for business trips|Attach itemized receipts.
+vacation|PTO1|annual leave|book time away from work|Submit dates to your manager.
+vendors|VND6|supplier review|assess a new contractor|Request a risk assessment.
+deploy|DEP4|service deployment|release an updated application|Stage the new container image.
+rollback|RBK2|release rollback|undo a bad rollout|Select the previous image digest.
+alerts|ALT1|alert escalation|who gets paged next|Notify the duty engineer after ten minutes.
+logging|LOG4|log sanitation|hide personal details in traces|Mask email addresses before export.
+network|NET5|network routing|where packets are forwarded|Inspect the gateway table.
+storage|S3A2|object storage|save files in a bucket|Enable version history.
+api|API9|API throttling|too many requests|Return HTTP 429 with a retry delay.
+queue|QUE5|message queue|handle failed jobs|Move exhausted jobs to the dead letter channel.
+certificates|TLS2|certificate renewal|replace expiring HTTPS keys|Rotate thirty days before expiry.
+access|ACL2|access review|check employee permissions|Review role assignments quarterly.
+onboarding|HR23|staff onboarding|prepare for a new employee|Schedule orientation for Monday.
+training|EDU4|compliance training|mandatory courses|Complete the ethics module annually.
+policies|POL8|policy underwriting|evaluate insurance applications|Document the risk tier.
+fraud|FRD1|fraud investigation|suspicious payment activity|Refer flagged transfers for manual inspection.
+pricing|RTE3|premium calculation|price an insurance contract|Apply the approved rate table.

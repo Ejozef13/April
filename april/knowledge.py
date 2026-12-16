@@ -93,6 +93,9 @@ async def retrieve(config,action,query):
     if action=='web':return await search_web(config,query)
     if action=='documents':
         import asyncio
+        if config.rag_mode != "legacy":
+            from .rag import lookup
+            return await asyncio.to_thread(lookup, config, query)
         from .documents import search_documents
         return await asyncio.to_thread(search_documents,config,query)
     if action=='gmail':

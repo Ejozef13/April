@@ -1,9 +1,92 @@
-# APRIL · Local voice companion
+# April · A local voice assistant that knows when to ask for help
 
-A voice companion inspired by Enrique’s Jack Russell terrier, built with Python,
-local speech models, Ollama and an expressive dog interface. APRIL explores
-interactive systems, audio integration and reliable software design using
-pretrained models. It does not train or fine-tune them.
+[![April regression](https://github.com/Ejozef13/April/actions/workflows/regression.yml/badge.svg?branch=april-3)](https://github.com/Ejozef13/April/actions/workflows/regression.yml?query=branch%3Aapril-3)
+
+April is Enrique’s animated Jack Russell terrier companion. She listens with Whisper.cpp, talks through local Ollama and Piper, remembers selected details in a Markdown vault and can search approved documents. The April 3.0 prototype adds an evidence check before document answers and a terminal lab for studying when that check fails.
+
+[Recorded terminal demo](reports/demo.cast) · [Engineering report](reports/engineering.md) · [CLI](docs/cli.md) · [Architecture](docs/architecture.md) · [Interview guide](docs/interview.md)
+
+![April's original animated desktop companion during a simulated conversation](docs/evidence/widget-simulation.png)
+
+## Try a synthetic insurance workflow
+
+Use Python 3.12, uv and Linux. The demo creates a temporary collection. It requires no model download, customer data or API key.
+
+```bash
+uv venv .venv --python 3.12
+source .venv/bin/activate
+uv pip install --torch-backend cpu -e . -r requirements-rag.txt -r requirements-assistant.lock -r requirements-desktop.lock -r requirements-gmail.lock
+april doctor
+april demo
+april tools list
+april benchmark retrieval
+april report
+python -m unittest discover -s tests
+APRIL_MODE=simulation april serve
+```
+
+Compare standard and plus policy exclusions, locate intake procedures, validate synthetic incident fields and escalate missing information. The [insurance example](docs/insurance-demo.md) only assists a human reviewer. Use [deployment instructions](docs/deployment.md) for live models, Docker and ROCm. The existing desktop launcher and personal memory remain available. The original retrieval mode remains the application default.
+
+## What changed in retrieval
+
+| Held-out sample | FTS5 Recall@5 | BM25 | LSA | BM25 + LSA fusion | Fusion p95 |
+|---|---:|---:|---:|---:|---:|
+| Synthetic, 100 positives | .830 | .830 | .870 | .870 | 1.26 ms |
+| SQuAD paragraph retrieval, 160 positives | .875 | .869 | .838 | .894 | 4.57 ms |
+
+These CPU measurements cover warm retrieval. The public sample had a lower first-hit ranking score for fusion than for FTS5. Its paired interval includes zero improvement. Pretrained model evaluation remains pending.
+
+![Recall at four cutoffs for the public paragraph task](reports/squad-fa74899336b4/recall.svg)
+
+Raw fusion returned candidates on all 12 synthetic negative queries. The new evidence check rejected all 12 and also withheld 22 of 100 answerable requests. For the public sample, 23 of 125 accepted requests lacked the labeled source in selected evidence. These are retrieval decisions. Generated-answer quality requires a separate evaluation.
+
+[Public results](reports/squad-fa74899336b4/summary.md) · [Synthetic results](reports/synthetic-46e31c190010/summary.md) · [Historical baseline](benchmarks/results.md) · [Methodology and dataset attribution](docs/benchmark-methodology.md)
+
+## How it works
+
+```mermaid
+flowchart LR
+  Mic --> Whisper.cpp --> Session
+  Browser <-->|WebSocket| Session
+  Session --> Memory[Markdown vault]
+  Session --> Search[Approved document search]
+  Session --> Ollama --> Piper --> Browser
+  CLI --> Graph[LangGraph]
+  REST --> Graph
+  Graph --> Search
+  Graph --> Ollama
+  MCP --> Search
+```
+
+```mermaid
+flowchart LR
+  Folders --> Filter[Access checks and sanitization] --> Chunks[Versioned SQLite passages]
+  Chunks --> FTS5
+  Chunks --> BM25 --> RRF
+  Chunks --> Qdrant[Qdrant cosine search] --> RRF
+  RRF --> Rank[Optional cross-encoder] --> Gate[Evidence check]
+  FTS5 --> Gate
+  Gate -->|weak or conflicting| Escalate
+  Gate -->|supported| Sources
+```
+
+```mermaid
+flowchart LR
+  Classify --> Clock --> Audit
+  Classify --> Retrieve --> Evidence
+  Evidence -->|insufficient| Abstain --> Audit
+  Evidence -->|selected sources| Generate --> Validate
+  Validate -->|retry once| Generate
+  Validate --> Audit
+```
+
+The local FastAPI service checks host and origin, uses typed requests, applies backpressure, and exposes aggregate metrics. Keep it on loopback. See [security](docs/security.md), [API examples](docs/cli.md), [observability](docs/observability.md) and the [learning guide](docs/learning-guide.md).
+
+## Roadmap and licensing
+
+Next priorities are pretrained and live speech evaluation, more independent negative examples, improved semantic evidence checks and reproducible desktop GPU trials. The repository currently has no blanket open-source license. Third-party components retain their own terms, including [Three.js](april/web/vendor/THREE-LICENSE.txt). No model weights or SQuAD paragraphs are bundled. The synthetic evaluation rows use CC0 as described in [benchmarks](benchmarks/README.md).
+
+## Original companion and setup notes
 
 Built by **Enrique**, a George Mason University computer science student
 expecting to graduate in **May 2028**.

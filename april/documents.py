@@ -29,6 +29,8 @@ def approved_roots(config):
 
 
 def build_index(config):
+    if getattr(config, "rag_denied", ()):
+        raise BackendError("documents_policy", "Use the policy-aware April RAG index.")
     roots=approved_roots(config)
     target=Path(config.documents_index_path).expanduser()
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -90,6 +92,8 @@ def build_index(config):
 
 
 def search_documents(config,query):
+    if getattr(config, "rag_denied", ()):
+        raise BackendError("documents_policy", "Use the policy-aware April RAG index.")
     roots=approved_roots(config)
     target=Path(config.documents_index_path).expanduser()
     if not target.is_file() or target.is_symlink():

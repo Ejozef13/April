@@ -1,0 +1,7 @@
+rag_encoder = "models/encoder"
+rag_reranker = "models/reranker"
+rag_mode = "rerank"
+rag_batch = 16
+rag_candidates = 30
+rag_device = "cpu"
+rag_threshold = 0.6

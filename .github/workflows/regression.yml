@@ -1,0 +1,33 @@
+name: April regression
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+      SCOPE: april/agent.py april/rag.py april/evidence.py april/cli.py benchmarks/report.py benchmarks/generation.py benchmarks/scenarios.py benchmarks/study.py scripts/fetch_models.py scripts/verify_monitor.py tests/test_april3.py tests/test_model_interfaces.py benchmarks/hardware.py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install uv
+      - run: uv pip install --system --torch-backend cpu -e . -r requirements-rag.txt -r requirements-assistant.lock -r requirements-gmail.lock -r requirements-desktop.lock ruff==0.17.7 coverage mypy
+      - run: ruff format --check $SCOPE && ruff check $SCOPE
+      - run: mypy --follow-imports=skip april/evidence.py
+      - run: coverage run --source=april -m unittest discover -s tests -v && coverage report
+      - run: april --json benchmark retrieval && april --json benchmark security
+      - if: github.event_name == 'workflow_dispatch'
+        run: april --json benchmark retrieval --dataset squad && april --json benchmark agents && april report
+      - run: docker compose build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regression
+          path: experiments/runs/
