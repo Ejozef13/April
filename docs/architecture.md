@@ -1,4 +1,4 @@
-# April 2.0 architecture and baseline audit
+# April architecture and baseline audit
 
 The supplied checkout was on `work` at `97f3664`. Development uses `april-2-retrieval`. The original companion design remains in [ARCHITECTURE.md](ARCHITECTURE.md). Use a case-sensitive filesystem for these two paths.
 
@@ -17,4 +17,8 @@ Python 3.12.14 on a four-vCPU x86-64 cloud allocation with a 32 GiB memory limit
 
 ## Local observability
 
-Scrape `/api/metrics` at the loopback service with a local Prometheus instance, then import [the Grafana dashboard](../deploy/april-dashboard.json) using Prometheus as the default source. It shows stage latency, outcomes and error/fallback fraction for the REST graph. OpenTelemetry instrumentation uses the process provider. No exporter is configured. Configure the `april.audit` logger at INFO to collect JSON outcome records. The dashboard import and hosted CI have not been exercised.
+Scrape `/api/metrics` at the loopback service with a local Prometheus instance, then import [the Grafana dashboard](../deploy/april-dashboard.json) using Prometheus as the default source. It shows stage latency, outcomes and error/fallback fraction for the REST graph. OpenTelemetry instrumentation uses the process provider. No exporter is configured. Configure the `april.audit` logger at INFO to collect JSON outcome records. The dashboard import and hosted workflow passed during April 3.0 development. See the [lab](observability.md).
+
+## April 3.0
+
+The April 2.0 checkpoint is commit 9f4a73b. The new development branch is april-3. The CLI delegates to the same configuration, index, graph and MCP functions. The retrieval-only POST endpoint exposes a structured evidence decision and selected passages. The graph uses the same gate before calling the local model. This is a single-process, single-owner architecture. The observability containers form an isolated demonstration. See [the engineering report](../reports/engineering.md) for evidence and remaining gaps.

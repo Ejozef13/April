@@ -29,3 +29,9 @@ A transaction deletes missing sources, skips unchanged indexed content and suppr
 For pretrained inference set `rag_encoder` to a local Sentence Transformers folder or the cached all-MiniLM-L6-v2 identifier. Set `rag_reranker` to a local cross-encoder or cache cross-encoder/ms-marco-MiniLM-L-6-v2. Both loaders require local files. Use a compatible PyTorch wheel for ROCm on the target machine. CPU is the tested installation. LSA fits character n-gram TF-IDF and truncated SVD on the corpus and has no pretrained semantic knowledge.
 
 The optional `april.azure_search.search_public` adapter expects an Azure AI Search index with id and content fields and an AZURE_SEARCH_QUERY_KEY binding. Calling it transmits the query. It has no connection to local ingestion or automatic routing and remains unverified.
+
+## April 3.0 updates
+
+The original paragraph above describes the April 2.0 vector lifecycle. Neural profiles with an april_revision.json manifest now cache per-passage vectors in the private SQLite sidecar during explicit ingest. A fingerprint combines the snapshot manifest, requested dimension and passage text. Deletions remove cached rows in the indexing transaction. Keep model files immutable and run a forced rebuild if a local snapshot is edited in place. Qdrant itself still materializes per worker. LSA requires refitting the collection.
+
+A separate [evidence check](benchmark-methodology.md) runs after ranking. The CLI can display raw authorized candidates with the candidates flag. The default evidence threshold is 0.6. Changes to device, retrieval depth, fusion offset and batch size are documented in the example experiment profiles. Treat all vector and text indexes as private.

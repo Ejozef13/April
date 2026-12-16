@@ -13,3 +13,7 @@ Hybrid improved Recall@5 by 0.04 absolute, about 4.8% relative. Dense had the hi
 Reviewing nine development outputs against their source rows showed FNOL, INV42, RET7 and REC3 first for both FTS5 and hybrid. Both retrieved claims and billing for the combined question. Both missed claims in the first three for “report a new accident”. Hybrid returned unrelated policies for executive salaries and orbital mechanics. Both matched incidental words in the injection query. These are inspection notes, with no independent human annotator or judge calibration.
 
 The recorded graph run uses a first-passage fixture with FTS5. It matched the exact citation set on 60% of positive questions and abstained on eight of twelve negatives. It cannot supply both citations for a pair. Invalid-output and token counts from this fixture say nothing about a real model. Optional DeepEval faithfulness and relevancy run only on cited live answers with an explicit local judge. Report judge name, coverage and disagreement with human reviewers. A judge may reward fluent errors or share generator biases. No live judge, reranker or speech scores are reported.
+
+## April 3.0
+
+The newly added evidence check can withhold candidates before model invocation. Read [the current report](../reports/engineering.md) and [measurement definitions](benchmark-methodology.md). The historical generator fixture and raw retrieval results above are retained for comparison.
