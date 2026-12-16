@@ -1,6 +1,6 @@
 # April · A local voice assistant that knows when to ask for help
 
-[![April regression](https://github.com/Ejozef13/April/actions/workflows/regression.yml/badge.svg?branch=april-3)](https://github.com/Ejozef13/April/actions/workflows/regression.yml?query=branch%3Aapril-3)
+[![April regression](https://github.com/Ejozef13/April/actions/workflows/regression.yml/badge.svg?branch=main)](https://github.com/Ejozef13/April/actions/workflows/regression.yml?query=branch%3Amain)
 
 April is Enrique’s animated Jack Russell terrier companion. She listens with Whisper.cpp, talks through local Ollama and Piper, remembers selected details in a Markdown vault and can search approved documents. The April 3.0 prototype adds an evidence check before document answers and a terminal lab for studying when that check fails.
 
